@@ -6,3 +6,28 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Confidential manufacturing data, SQLite databases, and captured/uploaded images
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+uploads/
+captures/
+
+# Python AI Engine local environments and trained weights
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+python_ai_engine/weights/
+*.pt
+*.onnx
+*.engine
+*.pth
+
+# Local browser test artifacts
+.playwright-cli/
