@@ -181,27 +181,27 @@ export function TubeEndDentPage({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 leading-snug">
             ตรวจสอบรอยบุบปลายท่อ (Tube End Dent Inspection)
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             ภาพ Close-up · Sobel Edge Detection · Contour &amp; Circularity Pre-processing · เกณฑ์แยกตามชนิดท่อ
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setShowEdgeOverlay((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 min-h-[44px] sm:min-h-0 text-[11px] sm:text-xs font-medium rounded-lg border transition-colors text-center whitespace-normal sm:whitespace-nowrap leading-tight shrink-0 ${
               showEdgeOverlay
                 ? 'bg-sky-50 dark:bg-sky-950/50 border-sky-300 dark:border-sky-700 text-sky-800 dark:text-sky-300'
                 : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300'
             }`}
           >
-            <Eye className="w-3.5 h-3.5" />
+            <Eye className="w-3.5 h-3.5 shrink-0" />
             <span>{showEdgeOverlay ? 'ซ่อน Edge Overlay' : 'แสดง Edge Overlay'}</span>
           </button>
 
@@ -209,9 +209,9 @@ export function TubeEndDentPage({
             type="button"
             disabled={running}
             onClick={runInspection}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2 min-h-[44px] sm:min-h-0 text-[11px] sm:text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 text-center whitespace-normal sm:whitespace-nowrap leading-tight shrink-0"
           >
-            <Play className="w-3.5 h-3.5" />
+            <Play className="w-3.5 h-3.5 shrink-0" />
             <span>{running ? 'กำลังวิเคราะห์...' : 'ตรวจสอบรอยบุบปลายท่อ'}</span>
           </button>
         </div>
@@ -251,21 +251,21 @@ export function TubeEndDentPage({
             </div>
 
             {camera.capturedFrame && (
-              <div className="grid grid-cols-3 gap-2 text-xs">
-                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70">
-                  <div className="text-slate-500 dark:text-slate-400">ความสว่างเฉลี่ย (Brightness)</div>
+              <div className="grid grid-cols-3 gap-2 text-[11px] sm:text-xs">
+                <div className="p-2 sm:p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70">
+                  <div className="text-slate-500 dark:text-slate-400 truncate">ความสว่าง (Brightness)</div>
                   <div className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                     {camera.capturedFrame.quality.meanBrightness} / 255
                   </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70">
-                  <div className="text-slate-500 dark:text-slate-400">ความคมชัด (Contrast SD)</div>
+                <div className="p-2 sm:p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70">
+                  <div className="text-slate-500 dark:text-slate-400 truncate">ความคมชัด (Contrast)</div>
                   <div className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                     {camera.capturedFrame.quality.contrastStdDev}
                   </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70">
-                  <div className="text-slate-500 dark:text-slate-400">ความหนาแน่นขอบ (Edge Density)</div>
+                <div className="p-2 sm:p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70">
+                  <div className="text-slate-500 dark:text-slate-400 truncate">ขอบภาพ (Edge)</div>
                   <div className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                     {(camera.capturedFrame.quality.edgeDensity * 100).toFixed(1)}%
                   </div>

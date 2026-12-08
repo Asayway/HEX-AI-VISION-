@@ -220,12 +220,12 @@ export function ReturnBendPage({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 leading-snug">
             ตรวจสอบตำแหน่ง Return Bend (Return Bend Inspection)
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             เทียบภาพต้นแบบ (Master Reference) กับภาพจริง · ตรวจจับ Return Bend หาย · สวมผิดท่อ · กลับด้าน · เกินจำนวน
           </p>
         </div>
@@ -233,7 +233,7 @@ export function ReturnBendPage({
           type="button"
           disabled={running}
           onClick={runInspection}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-0 w-full sm:w-auto text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap shrink-0"
         >
           <Play className="w-3.5 h-3.5" />
           <span>{running ? 'กำลังเปรียบเทียบ...' : 'ตรวจสอบ Return Bend (Inspect)'}</span>

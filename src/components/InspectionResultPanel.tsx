@@ -56,9 +56,9 @@ export function InspectionResultPanel({
       : selectedDefect || result?.defectClassification?.[0] || 'Unclassified';
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 sm:space-y-4">
       {/* AI Model Connection Status Banner */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-2">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
             <Cpu className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -100,7 +100,7 @@ export function InspectionResultPanel({
       </div>
 
       {/* Latest Inspection Result Box */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
             ผลการตรวจสอบล่าสุด (Inspection Result)
@@ -171,23 +171,23 @@ export function InspectionResultPanel({
       </div>
 
       {/* Save Inspection Result (Database Persistence) */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 space-y-3">
         <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
           บันทึกผลการตรวจสอบลงฐานข้อมูล (Save Inspection Result)
         </h3>
 
         {(!result || !result.modelConfigured) && (
           <div className="space-y-2">
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
               เนื่องจากยังไม่มีโมเดล AI อัตโนมัติ ผู้ตรวจสอบสามารถระบุผลการประเมินจากสายตา (Operator Review) เพื่อบันทึกลงฐานข้อมูลได้
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
+            <div className="grid grid-cols-3 gap-2">
               {(['OK', 'NG', 'REVIEW'] as InspectionStatus[]).map((st) => (
                 <button
                   key={st}
                   type="button"
                   onClick={() => setManualResult(st)}
-                  className={`py-1.5 px-2 text-xs font-semibold rounded-lg border transition-colors ${
+                  className={`min-h-[42px] sm:min-h-0 py-2 sm:py-1.5 px-2 text-xs font-semibold rounded-lg border transition-colors ${
                     manualResult === st
                       ? st === 'OK'
                         ? 'bg-emerald-600 text-white border-emerald-600'
@@ -213,7 +213,7 @@ export function InspectionResultPanel({
               value={effectiveResultToSave === 'OK' ? 'None' : selectedDefect}
               disabled={effectiveResultToSave === 'OK'}
               onChange={(e) => setSelectedDefect(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:opacity-50"
+              className="w-full min-h-[40px] sm:min-h-0 px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:opacity-50"
             >
               <option value="None">None (ปกติ)</option>
               {defectOptions.map((opt) => (
@@ -231,7 +231,7 @@ export function InspectionResultPanel({
               type="text"
               value={operatorName}
               onChange={(e) => setOperatorName(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="w-full min-h-[40px] sm:min-h-0 px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
               placeholder="ระบุชื่อผู้ตรวจสอบ"
             />
           </div>
@@ -245,7 +245,7 @@ export function InspectionResultPanel({
             type="text"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+            className="w-full min-h-[40px] sm:min-h-0 px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
             placeholder="รายละเอียดเพิ่มเติม / หมายเลขล็อต..."
           />
         </div>
@@ -261,7 +261,7 @@ export function InspectionResultPanel({
               notes,
             })
           }
-          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-700 disabled:opacity-50 transition-colors"
+          className="w-full min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 text-xs font-semibold rounded-lg bg-slate-900 dark:bg-blue-600 text-white hover:bg-slate-800 dark:hover:bg-blue-700 disabled:opacity-50 transition-colors"
         >
           <Save className="w-4 h-4" />
           <span>{saving ? 'กำลังบันทึก...' : 'บันทึกผลการตรวจสอบ (Save Result)'}</span>

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import {
   Boxes,
   Camera,
@@ -20,6 +21,7 @@ export interface NavItem {
   id: NavPageId;
   labelTh: string;
   labelEn: string;
+  shortLabel: string;
   group: 'overview' | 'modules' | 'quality' | 'system';
   icon: typeof LayoutDashboard;
 }
@@ -29,6 +31,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'dashboard',
     labelTh: 'แดชบอร์ดหลัก',
     labelEn: 'Main Dashboard',
+    shortLabel: 'แดชบอร์ด',
     group: 'overview',
     icon: LayoutDashboard,
   },
@@ -36,6 +39,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'fin-damage',
     labelTh: 'ตรวจสอบความเสียหายครีบ',
     labelEn: 'Fin Damage',
+    shortLabel: 'Fin Damage',
     group: 'modules',
     icon: ScanLine,
   },
@@ -43,6 +47,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'tube-position',
     labelTh: 'ตรวจสอบตำแหน่งท่อ',
     labelEn: 'Tube Position',
+    shortLabel: 'Tube Position',
     group: 'modules',
     icon: Crosshair,
   },
@@ -50,6 +55,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'return-bend',
     labelTh: 'ตรวจสอบ Return Bend',
     labelEn: 'Return Bend',
+    shortLabel: 'Return Bend',
     group: 'modules',
     icon: GitCompare,
   },
@@ -57,6 +63,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'tube-end-dent',
     labelTh: 'ตรวจสอบรอยบุบปลายท่อ',
     labelEn: 'Tube End Dent',
+    shortLabel: 'Tube End Dent',
     group: 'modules',
     icon: CircleDot,
   },
@@ -64,6 +71,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'pallet-counting',
     labelTh: 'นับชิ้นงานบนพาเลท',
     labelEn: 'Pallet Counting',
+    shortLabel: 'Pallet Count',
     group: 'modules',
     icon: Boxes,
   },
@@ -71,6 +79,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'pre-trial-checklist',
     labelTh: 'เช็กลิสต์ก่อนทดลองงานจริง',
     labelEn: 'Pre-Trial Checklist',
+    shortLabel: 'เช็กลิสต์',
     group: 'quality',
     icon: ClipboardCheck,
   },
@@ -78,6 +87,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'inspection-history',
     labelTh: 'ประวัติการตรวจสอบ',
     labelEn: 'Inspection History',
+    shortLabel: 'ประวัติ',
     group: 'quality',
     icon: History,
   },
@@ -85,6 +95,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'ai-models',
     labelTh: 'จัดการโมเดล AI',
     labelEn: 'AI Model Management',
+    shortLabel: 'โมเดล AI',
     group: 'system',
     icon: Cpu,
   },
@@ -92,6 +103,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'camera-config',
     labelTh: 'ตั้งค่ากล้อง',
     labelEn: 'Camera Configuration',
+    shortLabel: 'ตั้งค่ากล้อง',
     group: 'system',
     icon: Camera,
   },
@@ -99,6 +111,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: 'system-settings',
     labelTh: 'ตั้งค่าระบบ & คู่มือติดตั้ง',
     labelEn: 'System Settings',
+    shortLabel: 'ตั้งค่าระบบ',
     group: 'system',
     icon: Settings,
   },
@@ -121,6 +134,15 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileOpen]);
+
   const groups: Array<{ key: NavItem['group']; title: string }> = [
     { key: 'overview', title: 'ภาพรวมการผลิต' },
     { key: 'modules', title: 'โมดูลตรวจสอบอิสระ (5 โมดูล)' },
@@ -130,7 +152,7 @@ export function Sidebar({
 
   const navContent = (
     <div className="flex flex-col h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800">
-      <div className="flex items-center justify-between px-4 py-4 border-b border-slate-200 dark:border-slate-800">
+      <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-200 dark:border-slate-800">
         <div className="min-w-0">
           <div className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate">
             HE AI VISION PRO
@@ -143,19 +165,19 @@ export function Sidebar({
           type="button"
           onClick={onCloseMobile}
           aria-label="ปิดเมนูนำทาง"
-          className="lg:hidden p-2 rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-5" aria-label="เมนูหลัก">
+      <nav className="flex-1 overflow-y-auto overscroll-contain px-3 py-3 space-y-5" aria-label="เมนูหลัก">
         {groups.map((grp) => (
           <div key={grp.key}>
             <div className="px-2.5 mb-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
               {grp.title}
             </div>
-            <div className="space-y-0.5">
+            <div className="space-y-1">
               {NAV_ITEMS.filter((i) => i.group === grp.key).map((item) => {
                 const Icon = item.icon;
                 const active = activePage === item.id;
@@ -167,7 +189,7 @@ export function Sidebar({
                       onSelectPage(item.id);
                       onCloseMobile();
                     }}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors ${
+                    className={`w-full min-h-[44px] flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors ${
                       active
                         ? 'bg-blue-600 text-white'
                         : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -192,11 +214,11 @@ export function Sidebar({
         ))}
       </nav>
 
-      <div className="p-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+      <div className="p-3 border-t border-slate-200 dark:border-slate-800 space-y-2 pb-safe">
         <button
           type="button"
           onClick={onToggleDarkMode}
-          className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0"
+          className="w-full min-h-[42px] flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0"
         >
           <span className="flex items-center gap-2">
             {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -218,11 +240,11 @@ export function Sidebar({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex no-print">
           <div
-            className="fixed inset-0 bg-slate-950/60"
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] h-full">{navContent}</aside>
+          <aside className="relative z-10 w-[82vw] max-w-[300px] h-full shadow-xl">{navContent}</aside>
         </div>
       )}
     </>

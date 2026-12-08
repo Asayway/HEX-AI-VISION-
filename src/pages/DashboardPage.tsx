@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BarChart3, Filter, RefreshCw, ScanLine } from 'lucide-react';
+import { BarChart3, ChevronDown, ChevronUp, Filter, RefreshCw, ScanLine } from 'lucide-react';
 import type {
   DashboardSummary,
   ModuleSlug,
@@ -38,6 +38,16 @@ export function DashboardPage({
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const activeFilterCount = [
+    Boolean(dateFrom),
+    Boolean(dateTo),
+    lineId !== 'ALL',
+    partNumber !== 'ALL',
+    moduleSlug !== 'ALL',
+    status !== 'ALL',
+  ].filter(Boolean).length;
 
   const fetchSummary = useCallback(async () => {
     if (dateFrom && dateTo && dateFrom > dateTo) {
@@ -78,43 +88,74 @@ export function DashboardPage({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 leading-snug">
             แดชบอร์ดภาพรวมการตรวจสอบคุณภาพ (Main Dashboard)
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             สถิติจริงจากฐานข้อมูลการตรวจสอบสายการผลิต HE1–HE5 (ไม่มีข้อมูลจำลอง)
           </p>
         </div>
         <button
           type="button"
           onClick={fetchSummary}
-          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[42px] sm:min-h-0 w-full sm:w-auto text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>รีเฟรชข้อมูล</span>
         </button>
       </div>
 
-      {/* Filters Bar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-        <div className="flex items-center justify-between mb-3">
+      {/* Filters Bar (Collapsed by default on phones so KPI cards appear immediately) */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4">
+        <div className={`flex items-center justify-between gap-2 ${mobileFiltersOpen ? 'mb-3' : 'sm:mb-3'}`}>
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
             <Filter className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-            <span>ตัวกรองข้อมูล (Filters)</span>
+            <span>
+              ตัวกรองข้อมูล (Filters)
+              {activeFilterCount > 0 ? ` · ${activeFilterCount} รายการ` : ''}
+            </span>
           </div>
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
-          >
-            ล้างตัวกรอง
-          </button>
+          <div className="flex items-center gap-3">
+            {activeFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="text-xs text-blue-600 dark:text-blue-400 hover:underline min-h-[36px] sm:min-h-0"
+              >
+                ล้างตัวกรอง
+              </button>
+            )}
+            {activeFilterCount === 0 && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="hidden sm:inline text-xs text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                ล้างตัวกรอง
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen((v) => !v)}
+              aria-expanded={mobileFiltersOpen}
+              className="sm:hidden inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              <span>{mobileFiltersOpen ? 'ซ่อน' : 'เลือกตัวกรอง'}</span>
+              {mobileFiltersOpen ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </button>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+        <div
+          className={`${mobileFiltersOpen ? 'grid' : 'hidden sm:grid'} grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5`}
+        >
           <div>
             <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
               ตั้งแต่วันที่
@@ -215,42 +256,42 @@ export function DashboardPage({
       )}
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2.5 sm:gap-3">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4">
           <div className="text-[11px] text-slate-500 dark:text-slate-400">จำนวนตรวจทั้งหมด</div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-1">
+          <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-1">
             {loading ? '—' : summary?.totalInspections ?? 0}
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Total Inspections</div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4">
           <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">จำนวน OK</div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 mt-1">
+          <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 mt-1">
             {loading ? '—' : summary?.okCount ?? 0}
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">OK Quantity</div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4">
           <div className="text-[11px] text-red-700 dark:text-red-400 font-medium">จำนวน NG</div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-red-700 dark:text-red-400 mt-1">
+          <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-red-700 dark:text-red-400 mt-1">
             {loading ? '—' : summary?.ngCount ?? 0}
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">NG Quantity</div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4">
           <div className="text-[11px] text-amber-700 dark:text-amber-400 font-medium">รอตรวจสอบ (REVIEW)</div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-1">
+          <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-1">
             {loading ? '—' : summary?.reviewCount ?? 0}
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">REVIEW Quantity</div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4">
           <div className="text-[11px] text-slate-500 dark:text-slate-400">อัตราผ่าน (Yield %)</div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-1">
+          <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-1">
             {loading || summary?.yieldPercentage === null || summary?.yieldPercentage === undefined
               ? '—'
               : `${summary.yieldPercentage}%`}
@@ -258,9 +299,9 @@ export function DashboardPage({
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">OK / (OK+NG)</div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4">
           <div className="text-[11px] text-slate-500 dark:text-slate-400">อัตราของเสีย (Defect %)</div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-1">
+          <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-1">
             {loading || summary?.defectRate === null || summary?.defectRate === undefined
               ? '—'
               : `${summary.defectRate}%`}
@@ -268,9 +309,9 @@ export function DashboardPage({
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Defect Rate</div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+        <div className="col-span-2 sm:col-span-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4">
           <div className="text-[11px] text-slate-500 dark:text-slate-400">เวลาเฉลี่ยต่อชิ้น</div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-1">
+          <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-1">
             {loading || summary?.avgProcessingTimeMs === null || summary?.avgProcessingTimeMs === undefined
               ? '—'
               : `${summary.avgProcessingTimeMs} ms`}

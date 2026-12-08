@@ -392,104 +392,119 @@ export function CameraWorkspace({
       : 'ยังไม่มีภาพ';
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4 space-y-2.5 sm:space-y-3">
       {/* Camera Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="เลือกกล้อง"
-            value={camera.selectedDeviceId}
-            onChange={(e) => {
-              camera.setSelectedDeviceId(e.target.value);
-              onSelectCameraDevice?.(e.target.value);
-            }}
-            className="px-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 max-w-[240px]"
-          >
-            {camera.devices.length === 0 ? (
-              <option value="">ไม่พบรายการกล้อง USB (กดขอสิทธิ์ก่อน)</option>
-            ) : (
-              camera.devices.map((d) => (
-                <option key={d.deviceId} value={d.deviceId}>
-                  {d.label}
-                </option>
-              ))
-            )}
-          </select>
-
-          <button
-            type="button"
-            onClick={() => camera.requestPermissionAndRefresh()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>ขอสิทธิ์ / รีเฟรชกล้อง</span>
-          </button>
-
-          {camera.status !== 'streaming' ? (
-            <button
-              type="button"
-              onClick={() => {
-                setViewMode('live');
-                camera.startCamera();
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto flex-1 min-w-0">
+          {/* Device Selector + Refresh Row */}
+          <div className="flex items-center gap-1.5 w-full sm:w-auto">
+            <select
+              aria-label="เลือกกล้อง"
+              value={camera.selectedDeviceId}
+              onChange={(e) => {
+                camera.setSelectedDeviceId(e.target.value);
+                onSelectCameraDevice?.(e.target.value);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 whitespace-nowrap shrink-0"
+              className="flex-1 sm:flex-initial min-w-0 min-h-[42px] sm:min-h-0 px-2.5 sm:px-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 sm:max-w-[240px]"
             >
-              <Video className="w-3.5 h-3.5" />
-              <span>เปิดกล้อง (Start Camera)</span>
-            </button>
-          ) : (
+              {camera.devices.length === 0 ? (
+                <option value="">ไม่พบกล้อง USB (กดรีเฟรชเพื่อขอสิทธิ์)</option>
+              ) : (
+                camera.devices.map((d) => (
+                  <option key={d.deviceId} value={d.deviceId}>
+                    {d.label}
+                  </option>
+                ))
+              )}
+            </select>
+
             <button
               type="button"
-              onClick={() => camera.stopCamera()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-600 text-white hover:bg-red-700 whitespace-nowrap shrink-0"
+              onClick={() => camera.requestPermissionAndRefresh()}
+              className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
             >
-              <Square className="w-3.5 h-3.5" />
-              <span>หยุดกล้อง (Stop Camera)</span>
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span className="sm:hidden">รีเฟรช</span>
+              <span className="hidden sm:inline">ขอสิทธิ์ / รีเฟรชกล้อง</span>
             </button>
-          )}
+          </div>
 
-          <button
-            type="button"
-            disabled={camera.status !== 'streaming'}
-            onClick={() => {
-              const snap = camera.captureSnapshot(roi);
-              if (snap) setViewMode('captured');
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 whitespace-nowrap shrink-0"
-          >
-            <Camera className="w-3.5 h-3.5" />
-            <span>จับภาพ (Capture)</span>
-          </button>
+          {/* Primary Camera Actions: 3-column grid on mobile, inline flex on tablet/desktop */}
+          <div className="grid grid-cols-3 gap-1.5 w-full sm:w-auto sm:flex sm:items-center sm:gap-2">
+            {camera.status !== 'streaming' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode('live');
+                  camera.startCamera();
+                }}
+                className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 whitespace-nowrap shrink-0"
+              >
+                <Video className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  เปิดกล้อง<span className="hidden sm:inline"> (Start Camera)</span>
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => camera.stopCamera()}
+                className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-600 text-white hover:bg-red-700 whitespace-nowrap shrink-0"
+              >
+                <Square className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  หยุดกล้อง<span className="hidden sm:inline"> (Stop Camera)</span>
+                </span>
+              </button>
+            )}
 
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span>อัปโหลดภาพ (Upload)</span>
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            data-testid={`${testIdPrefix}-upload-input`}
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) camera.loadImageFile(f, roi);
-              e.target.value = '';
-            }}
-          />
+            <button
+              type="button"
+              disabled={camera.status !== 'streaming'}
+              onClick={() => {
+                const snap = camera.captureSnapshot(roi);
+                if (snap) setViewMode('captured');
+              }}
+              className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 whitespace-nowrap shrink-0"
+            >
+              <Camera className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                จับภาพ<span className="hidden sm:inline"> (Capture)</span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
+            >
+              <Upload className="w-3.5 h-3.5 shrink-0" />
+              <span>
+                อัปโหลด<span className="hidden sm:inline">ภาพ (Upload)</span>
+              </span>
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              data-testid={`${testIdPrefix}-upload-input`}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) camera.loadImageFile(f, roi);
+                e.target.value = '';
+              }}
+            />
+          </div>
         </div>
 
         {onChangeZoomLevel && (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center justify-end gap-1">
             <button
               type="button"
               aria-label="ลดการซูม"
               onClick={() => onChangeZoomLevel(Math.max(1, Number((zoomLevel - 0.5).toFixed(1))))}
-              className="p-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 flex items-center justify-center p-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               <ZoomOut className="w-3.5 h-3.5" />
             </button>
@@ -500,7 +515,7 @@ export function CameraWorkspace({
               type="button"
               aria-label="ซูมเข้า"
               onClick={() => onChangeZoomLevel(Math.min(4, Number((zoomLevel + 0.5).toFixed(1))))}
-              className="p-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 flex items-center justify-center p-1.5 rounded-md border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               <ZoomIn className="w-3.5 h-3.5" />
             </button>
@@ -509,16 +524,16 @@ export function CameraWorkspace({
       </div>
 
       {/* Camera Metadata Line (Zero-Pill clean text) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-        <div className="flex flex-wrap items-center gap-2">
-          <span>สถานะกล้อง: {cameraStatusText[camera.status]}</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span>สถานะ: {cameraStatusText[camera.status]}</span>
           <span aria-hidden="true">·</span>
-          <span className="font-mono tabular-nums">ความละเอียด: {activeResolution}</span>
+          <span className="font-mono tabular-nums">{activeResolution}</span>
           {camera.capturedFrame && (
             <>
               <span aria-hidden="true">·</span>
               <span>
-                แหล่งภาพ: {camera.capturedFrame.source === 'webcam' ? 'Webcam Capture' : 'Uploaded Image'}
+                {camera.capturedFrame.source === 'webcam' ? 'Webcam' : 'Uploaded'}
               </span>
             </>
           )}
@@ -564,7 +579,7 @@ export function CameraWorkspace({
       )}
 
       {/* Main Viewport Canvas */}
-      <div className="relative w-full aspect-video bg-slate-950 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 select-none">
+      <div className="relative w-full min-h-[210px] sm:min-h-0 aspect-video bg-slate-950 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 select-none">
         <div
           className="w-full h-full relative transition-transform duration-150"
           style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'center center' }}
@@ -606,13 +621,13 @@ export function CameraWorkspace({
 
           {((viewMode === 'live' && camera.status !== 'streaming') ||
             (viewMode === 'captured' && !camera.capturedFrame)) && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400 p-6 text-center">
-              <CameraOff className="w-10 h-10 mb-2 text-slate-500" aria-hidden="true" />
-              <div className="text-sm font-medium text-slate-200">
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400 p-4 sm:p-6 text-center">
+              <CameraOff className="w-7 h-7 sm:w-10 sm:h-10 mb-1.5 sm:mb-2 text-slate-500" aria-hidden="true" />
+              <div className="text-xs sm:text-sm font-medium text-slate-200">
                 ยังไม่มีสัญญาณภาพจากกล้องหรือไฟล์ภาพ
               </div>
-              <div className="text-xs text-slate-400 mt-1 max-w-md">
-                กด &ldquo;เปิดกล้อง (Start Camera)&rdquo; เพื่อใช้ USB Webcam หรือกด &ldquo;อัปโหลดภาพ (Upload)&rdquo; เพื่อเลือกภาพชิ้นงาน Heat Exchanger
+              <div className="text-[11px] sm:text-xs text-slate-400 mt-1 max-w-[260px] sm:max-w-md leading-relaxed">
+                กด &ldquo;เปิดกล้อง&rdquo; เพื่อใช้ Webcam หรือกด &ldquo;อัปโหลด&rdquo; เพื่อเลือกภาพชิ้นงาน
               </div>
             </div>
           )}
@@ -631,22 +646,22 @@ export function CameraWorkspace({
       </div>
 
       {/* ROI Footer Info */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-        <div className="flex items-center gap-2 font-mono tabular-nums">
-          <Crosshair className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex items-center gap-1.5 sm:gap-2 font-mono tabular-nums min-w-0">
+          <Crosshair className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true" />
           {roi ? (
-            <span>
+            <span className="truncate">
               ROI: x={(roi.x * 100).toFixed(0)}%, y={(roi.y * 100).toFixed(0)}%, w={(roi.width * 100).toFixed(0)}%, h={(roi.height * 100).toFixed(0)}%
             </span>
           ) : (
-            <span>ROI: ทั้งภาพ (Full Frame) — ลากเมาส์บนภาพเพื่อกำหนดพื้นที่ ROI</span>
+            <span className="truncate">ROI: ทั้งภาพ (ลากบนภาพเพื่อกำหนดพื้นที่)</span>
           )}
         </div>
         {roi && (
           <button
             type="button"
             onClick={() => onChangeRoi(null)}
-            className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+            className="text-xs text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0"
           >
             ล้างพื้นที่ ROI
           </button>

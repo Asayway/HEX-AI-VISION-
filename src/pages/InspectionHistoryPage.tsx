@@ -104,12 +104,12 @@ export function InspectionHistoryPage({ productionLines }: InspectionHistoryPage
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 leading-snug">
             ประวัติการตรวจสอบคุณภาพ (Inspection History)
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             บันทึกผลการตรวจสอบทั้งหมดจากฐานข้อมูล SQLite พร้อมภาพถ่ายและผู้ปฏิบัติงาน
           </p>
         </div>
@@ -117,7 +117,7 @@ export function InspectionHistoryPage({ productionLines }: InspectionHistoryPage
           type="button"
           onClick={handleExportCsv}
           disabled={records.length === 0}
-          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[42px] sm:min-h-0 w-full sm:w-auto text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 whitespace-nowrap shrink-0"
         >
           <Download className="w-3.5 h-3.5" />
           <span>ส่งออก CSV ({records.length})</span>
@@ -125,21 +125,21 @@ export function InspectionHistoryPage({ productionLines }: InspectionHistoryPage
       </div>
 
       {/* Filters */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
         <div className="relative">
-          <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
+          <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="ค้นหา Part Number / ID / ผู้ตรวจ..."
-            className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+            className="w-full pl-8 pr-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
           />
         </div>
         <select
           value={lineId}
           onChange={(e) => setLineId(e.target.value)}
-          className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+          className="px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
         >
           <option value="ALL">ทุกสายการผลิต (HE1–HE5)</option>
           {productionLines.map((l) => (
@@ -149,7 +149,7 @@ export function InspectionHistoryPage({ productionLines }: InspectionHistoryPage
         <select
           value={moduleSlug}
           onChange={(e) => setModuleSlug(e.target.value)}
-          className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+          className="px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
         >
           <option value="ALL">ทุกโมดูลตรวจสอบ</option>
           {(
@@ -167,7 +167,7 @@ export function InspectionHistoryPage({ productionLines }: InspectionHistoryPage
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value)}
-          className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+          className="px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
         >
           <option value="ALL">ทุกสถานะ</option>
           <option value="OK">OK</option>
@@ -185,78 +185,140 @@ export function InspectionHistoryPage({ productionLines }: InspectionHistoryPage
         </div>
       )}
 
-      {/* Table */}
+      {/* Records List (Cards on Mobile, Table on Tablet/Desktop) */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
         {loading ? (
           <div className="p-8 text-center text-xs text-slate-500">กำลังโหลดข้อมูล...</div>
         ) : records.length === 0 ? (
-          <div className="p-10 text-center text-xs text-slate-500 dark:text-slate-400">
+          <div className="p-8 sm:p-10 text-center text-xs text-slate-500 dark:text-slate-400">
             ยังไม่มีบันทึกผลการตรวจสอบในฐานข้อมูลที่ตรงกับเงื่อนไข
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-left text-slate-600 dark:text-slate-400">
-                  <th className="px-3 py-2.5">Inspection ID</th>
-                  <th className="px-3 py-2.5">วัน-เวลา</th>
-                  <th className="px-3 py-2.5">Line</th>
-                  <th className="px-3 py-2.5">Part Number</th>
-                  <th className="px-3 py-2.5">Module</th>
-                  <th className="px-3 py-2.5">Result</th>
-                  <th className="px-3 py-2.5">Defect Type</th>
-                  <th className="px-3 py-2.5 text-right">Confidence</th>
-                  <th className="px-3 py-2.5">AI Model</th>
-                  <th className="px-3 py-2.5">Operator</th>
-                  <th className="px-3 py-2.5 text-right">Time</th>
-                  <th className="px-3 py-2.5 text-right">จัดการ</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {records.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                    <td className="px-3 py-2 font-mono text-[11px]">{r.inspectionCode}</td>
-                    <td className="px-3 py-2 font-mono tabular-nums text-[11px] whitespace-nowrap">
-                      {new Date(r.createdAt).toLocaleString('th-TH')}
-                    </td>
-                    <td className="px-3 py-2 font-mono">{r.lineId}</td>
-                    <td className="px-3 py-2 font-mono">{r.partNumber}</td>
-                    <td className="px-3 py-2">{r.moduleSlug}</td>
-                    <td className="px-3 py-2">
-                      <StatusBadge status={r.result} size="sm" />
-                    </td>
-                    <td className="px-3 py-2 max-w-[180px] truncate">{r.defectType}</td>
-                    <td className="px-3 py-2 font-mono tabular-nums text-right">
-                      {r.confidence !== null ? `${(r.confidence * 100).toFixed(1)}%` : 'N/A'}
-                    </td>
-                    <td className="px-3 py-2 font-mono text-[11px]">{r.aiModelVersion}</td>
-                    <td className="px-3 py-2">{r.operatorName}</td>
-                    <td className="px-3 py-2 font-mono tabular-nums text-right">
+          <>
+            {/* Mobile Card List */}
+            <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+              {records.map((r) => (
+                <div key={r.id} className="p-3.5 space-y-2 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-mono font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        {r.inspectionCode}
+                      </div>
+                      <div className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400">
+                        {new Date(r.createdAt).toLocaleString('th-TH')}
+                      </div>
+                    </div>
+                    <StatusBadge status={r.result} size="sm" />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+                    <div>
+                      สาย/รุ่น: <span className="font-mono font-medium">{r.lineId} · {r.partNumber}</span>
+                    </div>
+                    <div className="truncate">
+                      โมดูล: <span className="font-medium">{r.moduleSlug}</span>
+                    </div>
+                    <div className="col-span-2 truncate">
+                      ความผิดปกติ: <span className="text-slate-900 dark:text-slate-100">{r.defectType || '—'}</span>
+                    </div>
+                    <div>
+                      ผู้ตรวจ: <span className="font-medium">{r.operatorName}</span>
+                    </div>
+                    <div className="font-mono tabular-nums text-right text-slate-500">
+                      {r.confidence !== null ? `${(r.confidence * 100).toFixed(1)}% · ` : ''}
                       {r.processingTimeMs.toFixed(0)} ms
-                    </td>
-                    <td className="px-3 py-2 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenDetail(r)}
-                        aria-label={`ดูรายละเอียด ${r.inspectionCode}`}
-                        className="p-1 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded mr-1"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(r.id)}
-                        aria-label={`ลบรายการ ${r.inspectionCode}`}
-                        className="p-1 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenDetail(r)}
+                      aria-label={`ดูรายละเอียด ${r.inspectionCode}`}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[40px] rounded-lg border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 font-medium"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>ดูรายละเอียด</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(r.id)}
+                      aria-label={`ลบรายการ ${r.inspectionCode}`}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[40px] rounded-lg border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 font-medium"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>ลบ</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-left text-slate-600 dark:text-slate-400">
+                    <th className="px-3 py-2.5">Inspection ID</th>
+                    <th className="px-3 py-2.5">วัน-เวลา</th>
+                    <th className="px-3 py-2.5">Line</th>
+                    <th className="px-3 py-2.5">Part Number</th>
+                    <th className="px-3 py-2.5">Module</th>
+                    <th className="px-3 py-2.5">Result</th>
+                    <th className="px-3 py-2.5">Defect Type</th>
+                    <th className="px-3 py-2.5 text-right">Confidence</th>
+                    <th className="px-3 py-2.5">AI Model</th>
+                    <th className="px-3 py-2.5">Operator</th>
+                    <th className="px-3 py-2.5 text-right">Time</th>
+                    <th className="px-3 py-2.5 text-right">จัดการ</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {records.map((r) => (
+                    <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                      <td className="px-3 py-2 font-mono text-[11px]">{r.inspectionCode}</td>
+                      <td className="px-3 py-2 font-mono tabular-nums text-[11px] whitespace-nowrap">
+                        {new Date(r.createdAt).toLocaleString('th-TH')}
+                      </td>
+                      <td className="px-3 py-2 font-mono">{r.lineId}</td>
+                      <td className="px-3 py-2 font-mono">{r.partNumber}</td>
+                      <td className="px-3 py-2">{r.moduleSlug}</td>
+                      <td className="px-3 py-2">
+                        <StatusBadge status={r.result} size="sm" />
+                      </td>
+                      <td className="px-3 py-2 max-w-[180px] truncate">{r.defectType}</td>
+                      <td className="px-3 py-2 font-mono tabular-nums text-right">
+                        {r.confidence !== null ? `${(r.confidence * 100).toFixed(1)}%` : 'N/A'}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-[11px]">{r.aiModelVersion}</td>
+                      <td className="px-3 py-2">{r.operatorName}</td>
+                      <td className="px-3 py-2 font-mono tabular-nums text-right">
+                        {r.processingTimeMs.toFixed(0)} ms
+                      </td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenDetail(r)}
+                          aria-label={`ดูรายละเอียด ${r.inspectionCode}`}
+                          className="p-1 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded mr-1"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(r.id)}
+                          aria-label={`ลบรายการ ${r.inspectionCode}`}
+                          className="p-1 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

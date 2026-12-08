@@ -254,12 +254,12 @@ export function TubePositionPage({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 leading-snug">
             ตรวจสอบตำแหน่งท่อ (Tube Position Inspection)
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             ตรวจจับตำแหน่งท่อ · ท่อหาย · เปรียบเทียบ Reference · คำนวณระยะเบี่ยงเบนและระยะห่าง
           </p>
         </div>
@@ -267,7 +267,7 @@ export function TubePositionPage({
           type="button"
           disabled={running}
           onClick={runInspection}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] sm:min-h-0 w-full sm:w-auto text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap shrink-0"
         >
           <Play className="w-3.5 h-3.5" />
           <span>{running ? 'กำลังตรวจสอบ...' : 'ตรวจสอบตำแหน่งท่อ (Inspect)'}</span>
@@ -275,8 +275,10 @@ export function TubePositionPage({
       </div>
 
       {/* Mode Switcher */}
-      <div className="flex flex-wrap items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs">
-        <span className="font-medium text-slate-600 dark:text-slate-400 px-1">โหมดเครื่องมือบนภาพ:</span>
+      <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar sm:flex-wrap bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 sm:p-2.5 text-xs">
+        <span className="hidden sm:inline font-medium text-slate-600 dark:text-slate-400 px-1 shrink-0">
+          โหมดเครื่องมือบนภาพ:
+        </span>
         {(
           [
             { id: 'roi', label: 'วาดพื้นที่ ROI' },
@@ -288,7 +290,7 @@ export function TubePositionPage({
             key={m.id}
             type="button"
             onClick={() => setInteractionMode(m.id)}
-            className={`px-3 py-1.5 rounded-lg font-medium transition-colors whitespace-nowrap shrink-0 ${
+            className={`px-3 py-1.5 min-h-[38px] sm:min-h-0 rounded-lg font-medium transition-colors whitespace-nowrap shrink-0 ${
               interactionMode === m.id
                 ? 'bg-blue-600 text-white'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200'

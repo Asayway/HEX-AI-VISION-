@@ -190,17 +190,17 @@ export function FinDamagePage({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 leading-snug">
             ตรวจสอบความเสียหายของครีบ (Fin Damage Inspection)
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             ตรวจจับครีบล้ม · ครีบยับ · ครีบฉีก · ครีบผิดรูป · ครีบหาย · แนวครีบผิดปกติ
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
             disabled={running}
@@ -208,9 +208,9 @@ export function FinDamagePage({
               if (camera.status === 'streaming') setContinuous(true);
               runSingleInspection();
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2 min-h-[44px] sm:min-h-0 text-[11px] sm:text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 text-center whitespace-normal sm:whitespace-nowrap leading-tight shrink-0"
           >
-            <Play className="w-3.5 h-3.5" />
+            <Play className="w-3.5 h-3.5 shrink-0" />
             <span>{running ? 'กำลังตรวจสอบ...' : 'เริ่มตรวจสอบ (Start Inspection)'}</span>
           </button>
 
@@ -218,9 +218,9 @@ export function FinDamagePage({
             type="button"
             disabled={!continuous && !running}
             onClick={() => setContinuous(false)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 hover:bg-red-100 disabled:opacity-40 whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 min-h-[44px] sm:min-h-0 text-[11px] sm:text-xs font-semibold rounded-lg border border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 hover:bg-red-100 disabled:opacity-40 text-center whitespace-normal sm:whitespace-nowrap leading-tight shrink-0"
           >
-            <Square className="w-3.5 h-3.5" />
+            <Square className="w-3.5 h-3.5 shrink-0" />
             <span>หยุดตรวจสอบ (Stop)</span>
           </button>
         </div>
@@ -240,15 +240,15 @@ export function FinDamagePage({
           />
 
           {/* Product-Specific Standards Panel */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
-            <div className="flex items-center justify-between">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 เกณฑ์มาตรฐานครีบประจำรุ่นสินค้า (Product-Specific Defect Standards)
               </h2>
               <button
                 type="button"
                 onClick={handleSaveConfig}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>บันทึกพารามิเตอร์โมดูล</span>
