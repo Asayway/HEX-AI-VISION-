@@ -1,0 +1,6 @@
+{
+  "name": "HE AI VISION INSPECTION PRO",
+  "description": "ระบบตรวจสอบคุณภาพชิ้นงานด้วย AI และกล้องอุตสาหกรรมสำหรับสายการผลิต Heat Exchanger (HE1–HE5)",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

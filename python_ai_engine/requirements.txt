@@ -1,0 +1,8 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+opencv-python-headless>=4.10.0
+numpy>=1.26.0
+pydantic>=2.9.0
+# Uncomment when deploying trained YOLO weights:
+# ultralytics>=8.3.0
+# onnxruntime-gpu>=1.19.0
