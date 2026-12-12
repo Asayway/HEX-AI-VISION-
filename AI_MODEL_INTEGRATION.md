@@ -1,32 +1,34 @@
 # AI Model Integration Guide — HE AI VISION INSPECTION PRO
 
-## 1. Modular Architecture & Strict Truthfulness
+## 1. Hybrid OpenCV Auto-Connect & Strict Truthfulness
 
-All 5 inspection modules (`fin-damage`, `tube-position`, `return-bend`, `tube-end-dent`, `pallet-counting`) initialize in SQLite with `status = 'not_configured'` and `version = 'UNCONFIGURED'`.
+All 5 inspection modules (`fin-damage`, `tube-position`, `return-bend`, `tube-end-dent`, `pallet-counting`) now auto-register on startup with **OpenCV (`opencv_custom`, `OpenCV-4.x-Auto`)** under the open-source Apache 2.0 license (zero paid API fees):
 
-- **No Built-in Fake AI**: The Node.js server **never** guesses `OK` or generates synthetic defect boxes when a trained model is absent or offline.
-- **External Vision Engine (`python_ai_engine/main.py`)**: Provided as a standalone FastAPI service interface ready for Ultralytics YOLO (`.pt`), ONNX Runtime (`.onnx`), or custom OpenCV/PyTorch pipelines.
+1. **Primary Engine (`python_ai_engine/`)**: Runs official `opencv-python-headless` inside FastAPI (`http://127.0.0.1:8000`) with dedicated algorithms in `python_ai_engine/opencv_pipelines.py`. On startup, `server/services/pythonProcessManager.ts` automatically spawns `uvicorn` whenever `cv2`, `fastapi`, and `uvicorn` are available (or you can run `./start_python_ai.sh` / `start_python_ai.bat`).
+2. **Automatic Fallback (`server/services/opencvWasmEngine.ts`)**: When Python `cv2` is not installed or the Python FastAPI server is stopped, Node.js automatically runs the matching OpenCV 4.x Computer Vision pipeline via `@techstark/opencv-js` (OpenCV WASM) or when `endpointUrl` is set to `builtin://opencv-wasm`.
+3. **Zero Fake AI**: Every `OK`/`NG`/`REVIEW` decision comes strictly from deterministic pixel geometry (Sobel/Canny edges, Hough circles, contour circularity/eccentricity/convex hull dent ratio, structural reference diff, and Otsu workpiece segmentation) or explicit external model outputs. Non-OpenCV models (`yolo_v8`, `yolo_v11`, `onnx_runtime`, `pytorch_fastapi`) still enter Fail-Safe (`ERROR` / `AI_SERVICE_UNREACHABLE`) if their endpoint is unreachable, and unconfigured models (`not_configured`) always return `REVIEW` (`AI_MODEL_NOT_CONFIGURED`).
 
 ---
 
-## 2. FastAPI Service Contract
+## 2. FastAPI Service Contract & Runtime Endpoints
 
-Node.js (`server/services/visionEngine.ts`) communicates with each module's configured `endpointUrl`:
+Node.js (`server/services/visionEngine.ts`) communicates with each module's configured `endpointUrl` (`http(s)://...` or `builtin://opencv-wasm`), and exposes:
+
+- `GET /api/vision-runtime`: Live connectivity status for Python OpenCV FastAPI and Built-in OpenCV WASM.
+- `POST /api/ai-models/auto-connect-opencv`: One-click registration/activation of OpenCV across all 5 modules.
 
 ### Health Check (`GET /health`)
-Triggered from **AI Model Management** (`POST /api/ai-models/:id/test`):
+Triggered automatically at startup and from **AI Model Management** (`POST /api/ai-models/:id/test`):
 
 ```json
 {
   "status": "ok",
-  "engine": "fastapi-opencv-yolo-interface",
-  "models_loaded": true
+  "engine": "python-opencv-fastapi",
+  "opencv_version": "4.10.0",
+  "models_loaded": true,
+  "modules": ["fin-damage", "tube-position", "return-bend", "tube-end-dent", "pallet-counting"]
 }
 ```
-
-> Return HTTP `200` only when the service is ready; note that `python_ai_engine/main.py` intentionally returns `"models_loaded": false` and `status: "REVIEW"` on `/api/v1/inspect/*` until real `.pt`/`.onnx` weights are plugged in.
-
-### Inference Request (`POST /api/v1/inspect/{module_slug}`)
 Sent by Node.js with an 8-second timeout and `redirect: 'manual'`:
 
 ```json

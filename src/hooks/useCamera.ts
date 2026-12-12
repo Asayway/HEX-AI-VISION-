@@ -277,13 +277,17 @@ export function useCamera(initialDeviceId = '') {
               qualityOk: false,
               qualityIssues: ['ไม่สามารถวิเคราะห์พิกเซลของภาพได้'],
             };
+            let normalizedDataUrl = dataUrl;
             if (ctx) {
               ctx.drawImage(img, 0, 0);
               const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
               quality = analyzeRgbaImageQuality(imgData.data, canvas.width, canvas.height, roi);
+              if (!/^data:image\/(png|jpeg|jpg);base64,/i.test(dataUrl)) {
+                normalizedDataUrl = canvas.toDataURL('image/png');
+              }
             }
             const frame: CapturedFrame = {
-              dataUrl,
+              dataUrl: normalizedDataUrl,
               width: img.naturalWidth,
               height: img.naturalHeight,
               source: 'upload',

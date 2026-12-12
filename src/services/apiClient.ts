@@ -12,6 +12,7 @@ import type {
   PartNumber,
   ProductionLine,
   TrialChecklist,
+  VisionRuntimeStatus,
 } from '../types/vision';
 
 export interface BootstrapPayload {
@@ -21,6 +22,7 @@ export interface BootstrapPayload {
   aiModels: AIModelConfig[];
   moduleConfigs: Record<ModuleSlug, ModuleConfig>;
   settings: Record<string, string>;
+  visionRuntime?: VisionRuntimeStatus;
 }
 
 async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
@@ -172,6 +174,19 @@ export const apiClient = {
       message: string;
       models: AIModelConfig[];
     }>(`/api/ai-models/${id}/test`, { method: 'POST' }),
+
+  getVisionRuntime: () => requestJson<VisionRuntimeStatus>('/api/vision-runtime'),
+
+  autoConnectOpenCV: (mode: 'hybrid' | 'wasm' = 'hybrid') =>
+    requestJson<{
+      ok: boolean;
+      mode: 'hybrid' | 'wasm';
+      models: AIModelConfig[];
+      visionRuntime: VisionRuntimeStatus;
+    }>('/api/ai-models/auto-connect-opencv', {
+      method: 'POST',
+      body: JSON.stringify({ mode }),
+    }),
 
   getChecklists: () => requestJson<TrialChecklist[]>('/api/checklists'),
 

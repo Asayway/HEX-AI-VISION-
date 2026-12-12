@@ -6,9 +6,11 @@ import type {
   ModuleConfig,
   ModuleSlug,
   TrialChecklist,
+  VisionRuntimeStatus,
 } from '../../src/types/vision';
 import { calculateChecklistSummary, exportChecklistToCsv } from '../../src/utils/checklistLogic';
 import {
+  autoConnectOpenCVModels,
   db,
   getAIModels,
   getAuditLogs,
@@ -23,6 +25,8 @@ import {
   saveModuleConfig,
   writeAuditLog,
 } from '../db';
+import { getOpenCVWasmInfo } from '../services/opencvWasmEngine';
+import { getPythonAutoSpawnStatus, probePythonHealth } from '../services/pythonProcessManager';
 import {
   inspectFinDamage,
   inspectPalletCount,
@@ -81,6 +85,25 @@ function isPlainObject(val: unknown): val is Record<string, unknown> {
   return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
 }
 
+async function getVisionRuntimeStatus(): Promise<VisionRuntimeStatus> {
+  const pythonUrl = (process.env.PYTHON_AI_ENGINE_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+  const [py, wasm, spawnInfo] = await Promise.all([
+    probePythonHealth(pythonUrl),
+    getOpenCVWasmInfo(),
+    Promise.resolve(getPythonAutoSpawnStatus()),
+  ]);
+  return {
+    pythonFastApiConnected: py.connected,
+    pythonUrl,
+    pythonOpenCvVersion: py.opencvVersion,
+    pythonAutoSpawnAttempted: spawnInfo.attempted,
+    pythonAutoSpawnNote: spawnInfo.note,
+    wasmReady: wasm.ready,
+    wasmOpenCvVersion: wasm.version,
+    activeMode: py.connected ? 'python-opencv-fastapi' : 'builtin-opencv-wasm',
+  };
+}
+
 apiRouter.get('/health', (_req, res) => {
   res.json({
     ok: true,
@@ -90,27 +113,40 @@ apiRouter.get('/health', (_req, res) => {
   });
 });
 
-apiRouter.get('/bootstrap', (_req, res) => {
-  const settingsRows = db.prepare('SELECT key, value FROM SystemSettings').all() as Array<{
-    key: string;
-    value: string;
-  }>;
-  const settings: Record<string, string> = {};
-  for (const row of settingsRows) settings[row.key] = row.value;
-
-  const moduleConfigs: Record<string, ModuleConfig | null> = {};
-  for (const slug of VALID_MODULES) {
-    moduleConfigs[slug] = getModuleConfig(slug);
+apiRouter.get('/vision-runtime', async (_req, res, next) => {
+  try {
+    res.json(await getVisionRuntimeStatus());
+  } catch (err) {
+    next(err);
   }
+});
 
-  res.json({
-    productionLines: getProductionLines(),
-    partNumbers: getPartNumbers(),
-    cameras: getCameraConfigurations(),
-    aiModels: getAIModels(),
-    moduleConfigs,
-    settings,
-  });
+apiRouter.get('/bootstrap', async (_req, res, next) => {
+  try {
+    const settingsRows = db.prepare('SELECT key, value FROM SystemSettings').all() as Array<{
+      key: string;
+      value: string;
+    }>;
+    const settings: Record<string, string> = {};
+    for (const row of settingsRows) settings[row.key] = row.value;
+
+    const moduleConfigs: Record<string, ModuleConfig | null> = {};
+    for (const slug of VALID_MODULES) {
+      moduleConfigs[slug] = getModuleConfig(slug);
+    }
+
+    res.json({
+      productionLines: getProductionLines(),
+      partNumbers: getPartNumbers(),
+      cameras: getCameraConfigurations(),
+      aiModels: getAIModels(),
+      moduleConfigs,
+      settings,
+      visionRuntime: await getVisionRuntimeStatus(),
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 apiRouter.get('/dashboard', (req, res) => {
@@ -789,6 +825,22 @@ apiRouter.put('/ai-models/:id', (req, res) => {
   res.json(getAIModels());
 });
 
+apiRouter.post('/ai-models/auto-connect-opencv', async (req, res, next) => {
+  try {
+    const rawMode = isPlainObject(req.body) && req.body.mode === 'wasm' ? 'wasm' : 'hybrid';
+    const models = runInTransaction(() => autoConnectOpenCVModels(rawMode));
+    const visionRuntime = await getVisionRuntimeStatus();
+    res.json({
+      ok: true,
+      mode: rawMode,
+      models,
+      visionRuntime,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 apiRouter.post('/ai-models/:id/test', async (req, res, next) => {
   try {
     const model = getAIModels().find((m) => m.id === req.params.id);
@@ -798,7 +850,8 @@ apiRouter.post('/ai-models/:id/test', async (req, res, next) => {
     }
 
     const now = new Date().toISOString();
-    if (!model.endpointUrl.trim()) {
+    const trimmedUrl = model.endpointUrl.trim();
+    if (!trimmedUrl) {
       db.prepare(
         'UPDATE AIModels SET status = ?, last_health_check = ?, last_health_message = ?, updated_at = ? WHERE id = ?'
       ).run('not_configured', now, 'ยังไม่ได้กรอก Endpoint URL', now, model.id);
@@ -811,15 +864,36 @@ apiRouter.post('/ai-models/:id/test', async (req, res, next) => {
       return;
     }
 
-    const urlCheck = validateVisionEndpointUrl(model.endpointUrl);
+    const urlCheck = validateVisionEndpointUrl(trimmedUrl);
     if (!urlCheck.valid) {
       res.status(400).json({ connected: false, message: urlCheck.reason });
       return;
     }
 
-    let healthUrl = model.endpointUrl;
+    if (trimmedUrl.toLowerCase() === 'builtin://opencv-wasm') {
+      const wasm = await getOpenCVWasmInfo();
+      if (wasm.ready && model.framework === 'opencv_custom') {
+        const msg = `เชื่อมต่อ Built-in OpenCV WASM (${wasm.version}) สำเร็จ — พร้อมตรวจงานอัตโนมัติ`;
+        db.prepare(
+          'UPDATE AIModels SET status = ?, last_health_check = ?, last_health_message = ?, updated_at = ? WHERE id = ?'
+        ).run('active', now, msg, now, model.id);
+        res.json({ connected: true, status: 'active', message: msg, models: getAIModels() });
+      } else {
+        const msg =
+          model.framework !== 'opencv_custom'
+            ? 'builtin://opencv-wasm ใช้ได้เฉพาะ Framework แบบ OpenCV (opencv_custom)'
+            : 'Built-in OpenCV WASM ไม่พร้อมใช้งาน';
+        db.prepare(
+          'UPDATE AIModels SET status = ?, last_health_check = ?, last_health_message = ?, updated_at = ? WHERE id = ?'
+        ).run('offline', now, msg, now, model.id);
+        res.json({ connected: false, status: 'offline', message: msg, models: getAIModels() });
+      }
+      return;
+    }
+
+    let healthUrl = trimmedUrl;
     try {
-      const u = new URL(model.endpointUrl);
+      const u = new URL(trimmedUrl);
       healthUrl = `${u.origin}/health`;
     } catch {
       // keep original
@@ -838,6 +912,17 @@ apiRouter.post('/ai-models/:id/test', async (req, res, next) => {
         return;
       }
       if (!resp.ok) {
+        if (model.framework === 'opencv_custom') {
+          const wasm = await getOpenCVWasmInfo();
+          if (wasm.ready) {
+            const msg = `Python Endpoint ตอบ HTTP ${resp.status} — สลับใช้ Built-in OpenCV WASM (${wasm.version}) อัตโนมัติ`;
+            db.prepare(
+              'UPDATE AIModels SET status = ?, last_health_check = ?, last_health_message = ?, updated_at = ? WHERE id = ?'
+            ).run('active', now, msg, now, model.id);
+            res.json({ connected: true, status: 'active', message: msg, models: getAIModels() });
+            return;
+          }
+        }
         const msg = `Endpoint ตอบกลับ HTTP ${resp.status}`;
         db.prepare(
           'UPDATE AIModels SET status = ?, last_health_check = ?, last_health_message = ?, updated_at = ? WHERE id = ?'
@@ -845,12 +930,57 @@ apiRouter.post('/ai-models/:id/test', async (req, res, next) => {
         res.json({ connected: false, status: 'offline', message: msg, models: getAIModels() });
         return;
       }
-      const msg = 'เชื่อมต่อ Python AI Engine (/health) สำเร็จ — พร้อมสำหรับการทดสอบ Golden Samples';
+      let healthJson: Record<string, unknown> = {};
+      try {
+        healthJson = (await resp.json()) as Record<string, unknown>;
+      } catch {
+        healthJson = {};
+      }
+      const isVisionHealth =
+        healthJson.engine === 'python-opencv-fastapi' ||
+        (typeof healthJson.opencv_version === 'string' && healthJson.opencv_version.trim().length > 0) ||
+        typeof healthJson.models_loaded === 'boolean';
+
+      if (!isVisionHealth) {
+        if (model.framework === 'opencv_custom') {
+          const wasm = await getOpenCVWasmInfo();
+          if (wasm.ready) {
+            const msg = `ยังไม่พบ Python OpenCV Service ที่พอร์ตนี้ — ใช้ Built-in OpenCV WASM (${wasm.version}) อัตโนมัติ`;
+            db.prepare(
+              'UPDATE AIModels SET status = ?, last_health_check = ?, last_health_message = ?, updated_at = ? WHERE id = ?'
+            ).run('active', now, msg, now, model.id);
+            res.json({ connected: true, status: 'active', message: msg, models: getAIModels() });
+            return;
+          }
+        }
+        const msg = 'พบบริการ HTTP ที่ /health แต่ไม่ใช่ Python Vision AI Engine';
+        db.prepare(
+          'UPDATE AIModels SET status = ?, last_health_check = ?, last_health_message = ?, updated_at = ? WHERE id = ?'
+        ).run('offline', now, msg, now, model.id);
+        res.json({ connected: false, status: 'offline', message: msg, models: getAIModels() });
+        return;
+      }
+
+      const msg =
+        model.framework === 'opencv_custom'
+          ? 'เชื่อมต่อ Python OpenCV FastAPI (/health) สำเร็จ — พร้อมตรวจงานอัตโนมัติ'
+          : 'เชื่อมต่อ Python AI Engine (/health) สำเร็จ — พร้อมสำหรับการทดสอบ Golden Samples';
       db.prepare(
         'UPDATE AIModels SET status = ?, last_health_check = ?, last_health_message = ?, updated_at = ? WHERE id = ?'
       ).run('active', now, msg, now, model.id);
       res.json({ connected: true, status: 'active', message: msg, models: getAIModels() });
     } catch (err) {
+      if (model.framework === 'opencv_custom') {
+        const wasm = await getOpenCVWasmInfo();
+        if (wasm.ready) {
+          const msg = `Python FastAPI ยังไม่เปิดทำงาน — ใช้ Built-in OpenCV WASM (${wasm.version}) ประมวลผลอัตโนมัติแทนแล้ว`;
+          db.prepare(
+            'UPDATE AIModels SET status = ?, last_health_check = ?, last_health_message = ?, updated_at = ? WHERE id = ?'
+          ).run('active', now, msg, now, model.id);
+          res.json({ connected: true, status: 'active', message: msg, models: getAIModels() });
+          return;
+        }
+      }
       const msg = `ไม่สามารถเชื่อมต่อ Python AI Service (${err instanceof Error ? err.message : 'Connection refused'})`;
       db.prepare(
         'UPDATE AIModels SET status = ?, last_health_check = ?, last_health_message = ?, updated_at = ? WHERE id = ?'

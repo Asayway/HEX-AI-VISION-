@@ -252,8 +252,12 @@ export default function App() {
           {activePage === 'ai-models' && (
             <AIModelsPage
               models={bootstrap.aiModels}
+              visionRuntime={bootstrap.visionRuntime}
               onModelsUpdated={(aiModels) =>
                 setBootstrap((prev) => (prev ? { ...prev, aiModels } : prev))
+              }
+              onRuntimeUpdated={(visionRuntime) =>
+                setBootstrap((prev) => (prev ? { ...prev, visionRuntime } : prev))
               }
             />
           )}

@@ -9,6 +9,8 @@ import express from 'express';
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'he-vision-audit-'));
 process.env.SQLITE_DB_PATH = path.join(tmpDir, 'test.db');
 
+import { PNG } from 'pngjs';
+
 const { initDatabase, db } = await import('../db');
 const { apiRouter } = await import('./api');
 const { validateVisionEndpointUrl } = await import('../services/visionEngine');
@@ -19,6 +21,78 @@ let baseUrl = '';
 
 const SAMPLE_PNG_DATA_URL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAFklEQVR42mNgGAWjYBSMglEwCkYBPQAAEAQAAZ9p6lYAAAAASUVORK5CYII=';
+
+function encodePngRgba(width: number, height: number, draw: (x: number, y: number) => number): string {
+  const png = new PNG({ width, height });
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const v = Math.max(0, Math.min(255, Math.round(draw(x, y))));
+      const idx = (y * width + x) * 4;
+      png.data[idx] = v;
+      png.data[idx + 1] = v;
+      png.data[idx + 2] = v;
+      png.data[idx + 3] = 255;
+    }
+  }
+  return `data:image/png;base64,${PNG.sync.write(png).toString('base64')}`;
+}
+
+const FIN_OK_PNG = encodePngRgba(240, 240, (_x, y) => (y % 10 < 3 ? 40 : 230));
+const FIN_NG_PNG = encodePngRgba(240, 240, (x, y) => {
+  // Top-left ROI quadrant has vertical bent fins; bottom-right has missing fins
+  if (x >= 24 && x <= 78 && y >= 24 && y <= 78) {
+    return x % 6 < 2 ? 30 : 230;
+  }
+  if (x >= 165 && x <= 216 && y >= 165 && y <= 216) {
+    return 230;
+  }
+  return y % 10 < 3 ? 40 : 230;
+});
+
+const TUBE_END_OK_PNG = encodePngRgba(240, 240, (x, y) => {
+  const d = Math.hypot(x - 120, y - 120);
+  return d <= 56 ? 30 : 238;
+});
+
+const TUBE_END_DENT_PNG = encodePngRgba(240, 240, (x, y) => {
+  const dx = x - 120;
+  const dy = y - 120;
+  // Elliptical squashed opening with deep dent on the right edge
+  const inEllipse = (dx * dx) / (74 * 74) + (dy * dy) / (34 * 34) <= 1;
+  const inDent = x > 145 && Math.abs(dy) < 18;
+  return inEllipse && !inDent ? 30 : 238;
+});
+
+const TUBE_POS_PNG = encodePngRgba(240, 240, (x, y) => {
+  const d1 = Math.hypot(x - 84, y - 120);
+  const d2 = Math.hypot(x - 156, y - 120);
+  return d1 <= 18 || d2 <= 18 ? 30 : 238;
+});
+
+const RETURN_BEND_REF_PNG = encodePngRgba(240, 240, (x, y) => {
+  const b1 = x >= 60 && x <= 110 && y >= 60 && y <= 95;
+  const b2 = x >= 60 && x <= 110 && y >= 145 && y <= 180;
+  return b1 || b2 ? 35 : 235;
+});
+
+const RETURN_BEND_NG_PNG = encodePngRgba(240, 240, (x, y) => {
+  const b1 = x >= 60 && x <= 110 && y >= 60 && y <= 95;
+  const bShifted = x >= 140 && x <= 190 && y >= 145 && y <= 180;
+  return b1 || bShifted ? 35 : 235;
+});
+
+const PALLET_4_PNG = encodePngRgba(240, 240, (x, y) => {
+  const centers = [
+    [60, 60],
+    [180, 60],
+    [60, 180],
+    [180, 180],
+  ];
+  for (const [cx, cy] of centers) {
+    if (Math.abs(x - cx) <= 22 && Math.abs(y - cy) <= 22) return 30;
+  }
+  return 238;
+});
 
 before(async () => {
   initDatabase();
@@ -42,7 +116,7 @@ after(async () => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-test('SSRF validation blocks cloud metadata, wildcard bind, credentials, and external hosts', () => {
+test('SSRF validation blocks cloud metadata, wildcard bind, credentials, and external hosts while allowing local and builtin OpenCV', () => {
   assert.equal(validateVisionEndpointUrl('http://169.254.169.254/latest/meta-data/').valid, false);
   assert.equal(validateVisionEndpointUrl('http://[::ffff:169.254.169.254]/').valid, false);
   assert.equal(validateVisionEndpointUrl('http://0.0.0.0:8000/health').valid, false);
@@ -50,33 +124,230 @@ test('SSRF validation blocks cloud metadata, wildcard bind, credentials, and ext
   assert.equal(validateVisionEndpointUrl('https://evil.example.com/inspect').valid, false);
   assert.equal(validateVisionEndpointUrl('http://127.0.0.1:8000/api/v1/inspect/fin-damage').valid, true);
   assert.equal(validateVisionEndpointUrl('http://localhost:8000/health').valid, true);
+  assert.equal(validateVisionEndpointUrl('builtin://opencv-wasm').valid, true);
 });
 
-test('all 5 inspection modules refuse to return OK when AI models are unconfigured', async () => {
-  const modules = ['fin-damage', 'tube-position', 'return-bend', 'tube-end-dent', 'pallet-counting'] as const;
-  for (const mod of modules) {
-    const res = await fetch(`${baseUrl}/api/inspect/${mod}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        imageDataUrl: SAMPLE_PNG_DATA_URL,
-        imageWidth: 128,
-        imageHeight: 128,
-        partNumber: 'HE-4020-A',
-        lineId: 'HE1',
-        configOverride:
-          mod === 'tube-position'
-            ? { referenceTubes: [{ id: 'T1', row: 1, col: 1, x: 0.5, y: 0.5 }] }
-            : mod === 'return-bend'
-            ? { referenceImageDataUrl: SAMPLE_PNG_DATA_URL }
-            : undefined,
-      }),
-    });
-    assert.equal(res.status, 200);
-    const data = (await res.json()) as { status: string; modelConfigured: boolean; errorCode: string };
-    assert.equal(data.status, 'REVIEW');
-    assert.equal(data.modelConfigured, false);
-    assert.equal(data.errorCode, 'AI_MODEL_NOT_CONFIGURED');
+test('fresh DB auto-registers OpenCV across all 5 modules and runs real automatic OpenCV inspection', async () => {
+  const runtimeRes = await fetch(`${baseUrl}/api/vision-runtime`);
+  assert.equal(runtimeRes.status, 200);
+  const runtime = (await runtimeRes.json()) as { wasmReady: boolean; activeMode: string };
+  assert.equal(runtime.wasmReady, true);
+
+  // 1. Fin Damage: OK vs NG
+  const finOkRes = await fetch(`${baseUrl}/api/inspect/fin-damage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      imageDataUrl: FIN_OK_PNG,
+      imageWidth: 240,
+      imageHeight: 240,
+      partNumber: 'HE-4020-A',
+      lineId: 'HE1',
+    }),
+  });
+  const finOk = (await finOkRes.json()) as { status: string; modelConfigured: boolean; engineRuntime: string };
+  assert.equal(finOk.modelConfigured, true);
+  assert.equal(finOk.status, 'OK');
+  assert.ok(finOk.engineRuntime === 'builtin-opencv-wasm' || finOk.engineRuntime === 'python-opencv-fastapi');
+
+  const finNgRes = await fetch(`${baseUrl}/api/inspect/fin-damage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      imageDataUrl: FIN_NG_PNG,
+      imageWidth: 240,
+      imageHeight: 240,
+      partNumber: 'HE-4020-A',
+      lineId: 'HE1',
+    }),
+  });
+  const finNg = (await finNgRes.json()) as { status: string; detections: unknown[] };
+  assert.equal(finNg.status, 'NG');
+  assert.ok(finNg.detections.length > 0);
+
+  // 2. Tube Position: 2 reference tubes matched inside ROI
+  const tubePosRes = await fetch(`${baseUrl}/api/inspect/tube-position`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      imageDataUrl: TUBE_POS_PNG,
+      imageWidth: 240,
+      imageHeight: 240,
+      partNumber: 'HE-4020-A',
+      lineId: 'HE1',
+      configOverride: {
+        roi: { x: 0, y: 0, width: 1, height: 1 },
+        calibration: { isCalibrated: true, referencePixels: 100, referenceMm: 25, pixelsPerMm: 4 },
+        referenceTubes: [
+          { id: 'T1', row: 1, col: 1, x: 0.35, y: 0.5 },
+          { id: 'T2', row: 1, col: 2, x: 0.65, y: 0.5 },
+        ],
+        tubePositionTolerancePx: 15,
+      },
+    }),
+  });
+  const tubePos = (await tubePosRes.json()) as { status: string; modelConfigured: boolean; detections: unknown[] };
+  assert.equal(tubePos.modelConfigured, true);
+  assert.equal(tubePos.status, 'OK');
+  assert.ok(tubePos.detections.length >= 2);
+
+  // 3. Return Bend: Master match (OK) vs Shifted Bend (NG)
+  const rbOkRes = await fetch(`${baseUrl}/api/inspect/return-bend`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      imageDataUrl: RETURN_BEND_REF_PNG,
+      imageWidth: 240,
+      imageHeight: 240,
+      partNumber: 'HE-4020-A',
+      lineId: 'HE4',
+      configOverride: { referenceImageDataUrl: RETURN_BEND_REF_PNG },
+    }),
+  });
+  const rbOk = (await rbOkRes.json()) as { status: string; modelConfigured: boolean };
+  assert.equal(rbOk.modelConfigured, true);
+  assert.equal(rbOk.status, 'OK');
+
+  const rbNgRes = await fetch(`${baseUrl}/api/inspect/return-bend`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      imageDataUrl: RETURN_BEND_NG_PNG,
+      imageWidth: 240,
+      imageHeight: 240,
+      partNumber: 'HE-4020-A',
+      lineId: 'HE4',
+      configOverride: { referenceImageDataUrl: RETURN_BEND_REF_PNG },
+    }),
+  });
+  const rbNg = (await rbNgRes.json()) as { status: string; detections: unknown[] };
+  assert.equal(rbNg.status, 'NG');
+  assert.ok(rbNg.detections.length > 0);
+
+  // 4. Tube End Dent: Circular (OK) vs Dented Ellipse (NG)
+  const dentOkRes = await fetch(`${baseUrl}/api/inspect/tube-end-dent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      imageDataUrl: TUBE_END_OK_PNG,
+      imageWidth: 240,
+      imageHeight: 240,
+      partNumber: 'HE-4020-A',
+      lineId: 'HE1',
+    }),
+  });
+  const dentOk = (await dentOkRes.json()) as { status: string; modelConfigured: boolean };
+  assert.equal(dentOk.modelConfigured, true);
+  assert.equal(dentOk.status, 'OK');
+
+  const dentNgRes = await fetch(`${baseUrl}/api/inspect/tube-end-dent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      imageDataUrl: TUBE_END_DENT_PNG,
+      imageWidth: 240,
+      imageHeight: 240,
+      partNumber: 'HE-4020-A',
+      lineId: 'HE1',
+    }),
+  });
+  const dentNg = (await dentNgRes.json()) as { status: string; defectClassification: string[] };
+  assert.equal(dentNg.status, 'NG');
+  assert.ok(dentNg.defectClassification.length > 0);
+
+  // 5. Pallet Counting: 4 workpieces in 2x2 grid => MATCH / OK
+  const palRes = await fetch(`${baseUrl}/api/inspect/pallet-counting`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      imageDataUrl: PALLET_4_PNG,
+      imageWidth: 240,
+      imageHeight: 240,
+      partNumber: 'HE-4020-A',
+      lineId: 'HE5',
+      configOverride: {
+        roi: { x: 0, y: 0, width: 1, height: 1 },
+        palletLayout: { rows: 2, cols: 2, targetQuantity: 4, overlapIouThreshold: 0.45, allowDuplicateIds: false },
+      },
+    }),
+  });
+  const pal = (await palRes.json()) as {
+    status: string;
+    palletSummary: { actualQuantity: number; countingStatus: string };
+  };
+  assert.equal(pal.status, 'OK');
+  assert.equal(pal.palletSummary.actualQuantity, 4);
+  assert.equal(pal.palletSummary.countingStatus, 'MATCH');
+});
+
+test('fail-safe refuses OK when a module is explicitly unconfigured or external YOLO endpoint is offline, then auto-connect restores OpenCV', async () => {
+  // Explicitly set fin-damage to not_configured
+  const unconf = await fetch(`${baseUrl}/api/ai-models/mdl-fin-damage`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'not_configured', endpointUrl: '' }),
+  });
+  assert.equal(unconf.status, 200);
+
+  const resReview = await fetch(`${baseUrl}/api/inspect/fin-damage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      imageDataUrl: FIN_OK_PNG,
+      imageWidth: 240,
+      imageHeight: 240,
+      partNumber: 'HE-4020-A',
+      lineId: 'HE1',
+    }),
+  });
+  const reviewData = (await resReview.json()) as { status: string; modelConfigured: boolean; errorCode: string };
+  assert.equal(reviewData.status, 'REVIEW');
+  assert.equal(reviewData.modelConfigured, false);
+  assert.equal(reviewData.errorCode, 'AI_MODEL_NOT_CONFIGURED');
+
+  // Non-OpenCV framework (yolo_v8) pointing to closed port must fail-safe instead of falling back
+  const yoloPut = await fetch(`${baseUrl}/api/ai-models/mdl-fin-damage`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      framework: 'yolo_v8',
+      status: 'active',
+      endpointUrl: 'http://127.0.0.1:59999/api/v1/inspect/fin-damage',
+    }),
+  });
+  assert.equal(yoloPut.status, 200);
+
+  const yoloRes = await fetch(`${baseUrl}/api/inspect/fin-damage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      imageDataUrl: FIN_OK_PNG,
+      imageWidth: 240,
+      imageHeight: 240,
+      partNumber: 'HE-4020-A',
+      lineId: 'HE1',
+    }),
+  });
+  const yoloErr = (await yoloRes.json()) as { status: string; errorCode: string };
+  assert.equal(yoloErr.status, 'ERROR');
+  assert.equal(yoloErr.errorCode, 'AI_SERVICE_UNREACHABLE');
+
+  // Auto-connect restores all 5 modules to active OpenCV
+  const reconnectRes = await fetch(`${baseUrl}/api/ai-models/auto-connect-opencv`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode: 'hybrid' }),
+  });
+  assert.equal(reconnectRes.status, 200);
+  const reconnect = (await reconnectRes.json()) as {
+    ok: boolean;
+    models: Array<{ framework: string; status: string }>;
+  };
+  assert.equal(reconnect.ok, true);
+  assert.equal(reconnect.models.length, 5);
+  for (const m of reconnect.models) {
+    assert.equal(m.framework, 'opencv_custom');
+    assert.equal(m.status, 'active');
   }
 });
 

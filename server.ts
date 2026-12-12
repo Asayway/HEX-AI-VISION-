@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { initDatabase } from './server/db';
 import { apiRouter } from './server/routes/api';
+import { startPythonEngineIfAvailable, stopPythonEngine } from './server/services/pythonProcessManager';
 
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
@@ -11,6 +12,7 @@ const logLevel = (process.env.LOG_LEVEL || 'info').toLowerCase();
 
 async function startServer(): Promise<void> {
   initDatabase();
+  await startPythonEngineIfAvailable();
 
   const app = express();
   app.disable('x-powered-by');
@@ -86,7 +88,18 @@ async function startServer(): Promise<void> {
   });
 }
 
+process.on('SIGINT', () => {
+  stopPythonEngine();
+  process.exit(0);
+});
+
+process.on('SIGTERM', () => {
+  stopPythonEngine();
+  process.exit(0);
+});
+
 startServer().catch((err) => {
+  stopPythonEngine();
   console.error('Failed to start server:', err);
   process.exit(1);
 });

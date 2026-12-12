@@ -73,9 +73,21 @@ export function InspectionResultPanel({
 
         <div className="text-xs text-slate-600 dark:text-slate-300">
           {modelConfigured ? (
-            <span>
-              เชื่อมต่อแล้ว: {aiModel?.name} · เวอร์ชัน {aiModel?.version}
-            </span>
+            <div className="space-y-0.5">
+              <div>
+                เชื่อมต่อแล้ว: {aiModel?.name} · เวอร์ชัน {aiModel?.version}
+              </div>
+              {aiModel?.framework === 'opencv_custom' && (
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                  Runtime:{' '}
+                  {result?.engineRuntime === 'python-opencv-fastapi'
+                    ? 'Python OpenCV FastAPI'
+                    : result?.engineRuntime === 'builtin-opencv-wasm'
+                    ? 'Built-in OpenCV WASM (Auto)'
+                    : 'OpenCV Hybrid (Python FastAPI / Built-in WASM)'}
+                </div>
+              )}
+            </div>
           ) : (
             <span className="font-semibold text-amber-700 dark:text-amber-300">
               AI MODEL NOT CONFIGURED — ยังไม่ได้เชื่อมต่อโมเดล AI ที่ผ่านการฝึกสอน
@@ -160,6 +172,17 @@ export function InspectionResultPanel({
                 </div>
               </div>
             </div>
+
+            {result.engineRuntime && (
+              <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                Engine ที่ประมวลผล:{' '}
+                {result.engineRuntime === 'python-opencv-fastapi'
+                  ? 'Python OpenCV FastAPI'
+                  : result.engineRuntime === 'builtin-opencv-wasm'
+                  ? 'Built-in OpenCV WASM (Server Auto)'
+                  : 'External AI Service'}
+              </div>
+            )}
 
             {result.errorDetails && (
               <div className="text-[11px] text-slate-500 dark:text-slate-400">

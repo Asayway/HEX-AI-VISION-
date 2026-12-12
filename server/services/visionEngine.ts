@@ -12,6 +12,7 @@ import {
   validateCalibration,
 } from '../../src/utils/inspectionLogic';
 import { getAIModels, getModuleConfig } from '../db';
+import { runOpenCVWasmInspection } from './opencvWasmEngine';
 
 export interface InspectionRequestInput {
   moduleSlug: ModuleSlug;
@@ -53,12 +54,16 @@ export function validateVisionEndpointUrl(rawUrl: string): { valid: boolean; rea
   if (!rawUrl || !rawUrl.trim()) {
     return { valid: false, reason: 'URL ว่างเปล่า' };
   }
-  if (rawUrl.trim().length > 2048) {
+  const trimmed = rawUrl.trim();
+  if (trimmed.toLowerCase() === 'builtin://opencv-wasm') {
+    return { valid: true };
+  }
+  if (trimmed.length > 2048) {
     return { valid: false, reason: 'URL ยาวเกินกำหนด' };
   }
   let parsed: URL;
   try {
-    parsed = new URL(rawUrl.trim());
+    parsed = new URL(trimmed);
   } catch {
     return { valid: false, reason: 'รูปแบบ URL ไม่ถูกต้อง' };
   }
@@ -128,6 +133,7 @@ async function callExternalVisionService(
   mergedConfig: ModuleConfig
 ): Promise<{
   ok: boolean;
+  engineRuntime?: InspectionResultPayload['engineRuntime'];
   data?: {
     status: InspectionResultPayload['status'];
     defectClassification?: string[];
@@ -138,15 +144,55 @@ async function callExternalVisionService(
   };
   error?: string;
 }> {
-  const urlCheck = validateVisionEndpointUrl(model.endpointUrl);
+  const endpoint = model.endpointUrl.trim();
+  const urlCheck = validateVisionEndpointUrl(endpoint);
   if (!urlCheck.valid) {
     return { ok: false, error: `Endpoint ถูกปฏิเสธ: ${urlCheck.reason}` };
   }
 
+  const isOpenCvModel = model.framework === 'opencv_custom';
+
+  if (endpoint.toLowerCase() === 'builtin://opencv-wasm') {
+    if (!isOpenCvModel) {
+      return {
+        ok: false,
+        error: 'Built-in OpenCV WASM รองรับเฉพาะ Framework แบบ OpenCV (opencv_custom)',
+      };
+    }
+    try {
+      const wasmRes = await runOpenCVWasmInspection(
+        input.moduleSlug,
+        input.imageDataUrl,
+        input.partNumber,
+        mergedConfig
+      );
+      return {
+        ok: true,
+        engineRuntime: 'builtin-opencv-wasm',
+        data: {
+          status: wasmRes.status,
+          defectClassification: wasmRes.defectClassification,
+          detections: wasmRes.detections,
+          confidence: wasmRes.confidence,
+          detectedTubeCenters: wasmRes.detectedTubeCenters,
+          errorDetails: wasmRes.errorDetails,
+        },
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: `OpenCV WASM ประมวลผลไม่สำเร็จ: ${err instanceof Error ? err.message : 'Unknown error'}`,
+      };
+    }
+  }
+
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8000);
+  const timeoutMs = isOpenCvModel ? 2500 : 8000;
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  let remoteError = 'AI Service Unreachable';
+
   try {
-    const response = await fetch(model.endpointUrl, {
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       redirect: 'manual',
@@ -162,42 +208,74 @@ async function callExternalVisionService(
       }),
     });
     if (response.status >= 300 && response.status < 400) {
-      return { ok: false, error: 'AI Service พยายาม Redirect ออกนอกเส้นทางที่อนุญาต (ถูกบล็อก)' };
-    }
-    if (!response.ok) {
-      return { ok: false, error: `AI Service ตอบกลับ HTTP ${response.status}` };
-    }
-    const json = (await response.json()) as Record<string, unknown>;
-    const rawStatus = typeof json.status === 'string' ? json.status : 'REVIEW';
-    const safeStatus: InspectionResultPayload['status'] = VALID_INSPECTION_STATUSES.has(rawStatus)
-      ? (rawStatus as InspectionResultPayload['status'])
-      : 'REVIEW';
-    const rawConf = typeof json.confidence === 'number' && Number.isFinite(json.confidence) ? json.confidence : null;
-    const clampedConf = rawConf !== null ? Math.min(1, Math.max(0, rawConf)) : null;
+      remoteError = 'AI Service พยายาม Redirect ออกนอกเส้นทางที่อนุญาต (ถูกบล็อก)';
+    } else if (!response.ok) {
+      remoteError = `AI Service ตอบกลับ HTTP ${response.status}`;
+    } else {
+      const json = (await response.json()) as Record<string, unknown>;
+      const rawStatus = typeof json.status === 'string' ? json.status : 'REVIEW';
+      const safeStatus: InspectionResultPayload['status'] = VALID_INSPECTION_STATUSES.has(rawStatus)
+        ? (rawStatus as InspectionResultPayload['status'])
+        : 'REVIEW';
+      const rawConf = typeof json.confidence === 'number' && Number.isFinite(json.confidence) ? json.confidence : null;
+      const clampedConf = rawConf !== null ? Math.min(1, Math.max(0, rawConf)) : null;
 
-    return {
-      ok: true,
-      data: {
-        status: safeStatus,
-        defectClassification: Array.isArray(json.defect_classification)
-          ? json.defect_classification.filter((x): x is string => typeof x === 'string')
-          : [],
-        detections: Array.isArray(json.detections) ? (json.detections as DetectionBox[]) : [],
-        confidence: clampedConf,
-        detectedTubeCenters: Array.isArray(json.detected_tube_centers)
-          ? (json.detected_tube_centers as Array<{ id: string; x: number; y: number }>)
-          : undefined,
-        errorDetails: typeof json.error_details === 'string' ? json.error_details : undefined,
-      },
-    };
+      return {
+        ok: true,
+        engineRuntime:
+          json.engine === 'python-opencv-fastapi' || isOpenCvModel
+            ? 'python-opencv-fastapi'
+            : 'external-ai-service',
+        data: {
+          status: safeStatus,
+          defectClassification: Array.isArray(json.defect_classification)
+            ? json.defect_classification.filter((x): x is string => typeof x === 'string')
+            : [],
+          detections: Array.isArray(json.detections) ? (json.detections as DetectionBox[]) : [],
+          confidence: clampedConf,
+          detectedTubeCenters: Array.isArray(json.detected_tube_centers)
+            ? (json.detected_tube_centers as Array<{ id: string; x: number; y: number }>)
+            : undefined,
+          errorDetails: typeof json.error_details === 'string' ? json.error_details : undefined,
+        },
+      };
+    }
   } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? `ไม่สามารถติดต่อ AI Service: ${err.message}` : 'AI Service Unreachable',
-    };
+    remoteError =
+      err instanceof Error ? `ไม่สามารถติดต่อ AI Service: ${err.message}` : 'AI Service Unreachable';
   } finally {
     clearTimeout(timeout);
   }
+
+  if (isOpenCvModel) {
+    try {
+      const wasmRes = await runOpenCVWasmInspection(
+        input.moduleSlug,
+        input.imageDataUrl,
+        input.partNumber,
+        mergedConfig
+      );
+      return {
+        ok: true,
+        engineRuntime: 'builtin-opencv-wasm',
+        data: {
+          status: wasmRes.status,
+          defectClassification: wasmRes.defectClassification,
+          detections: wasmRes.detections,
+          confidence: wasmRes.confidence,
+          detectedTubeCenters: wasmRes.detectedTubeCenters,
+          errorDetails: wasmRes.errorDetails,
+        },
+      };
+    } catch (wasmErr) {
+      return {
+        ok: false,
+        error: `${remoteError} | OpenCV WASM Fallback Error: ${wasmErr instanceof Error ? wasmErr.message : 'Unknown error'}`,
+      };
+    }
+  }
+
+  return { ok: false, error: remoteError };
 }
 
 function getMergedConfig(moduleSlug: ModuleSlug, override?: Partial<ModuleConfig>): ModuleConfig {
@@ -284,13 +362,21 @@ export async function inspectFinDamage(input: InspectionRequestInput): Promise<I
 
   const conf = remote.data.confidence ?? null;
   const lowConf = conf !== null && conf < cfg.finStandards.minConfidence;
+  const runtimeLabel =
+    remote.engineRuntime === 'builtin-opencv-wasm'
+      ? 'OpenCV WASM (Built-in)'
+      : remote.engineRuntime === 'python-opencv-fastapi'
+      ? 'Python OpenCV FastAPI'
+      : 'AI Service';
+
   return {
     moduleSlug: 'fin-damage',
     status: lowConf ? 'REVIEW' : remote.data.status,
     errorCode: lowConf ? 'LOW_CONFIDENCE' : null,
-    message: lowConf && conf !== null
-      ? `ค่าความเชื่อมั่นต่ำกว่าเกณฑ์ (${(conf * 100).toFixed(1)}%) — ส่ง REVIEW`
-      : 'ประมวลผล Fin Damage จาก AI Service สำเร็จ',
+    message:
+      lowConf && conf !== null
+        ? `ค่าความเชื่อมั่นต่ำกว่าเกณฑ์ (${(conf * 100).toFixed(1)}%) — ส่ง REVIEW`
+        : `ประมวลผล Fin Damage ด้วย ${runtimeLabel} สำเร็จ`,
     defectClassification: remote.data.defectClassification || [],
     detections: remote.data.detections || [],
     confidence: conf ?? null,
@@ -298,6 +384,7 @@ export async function inspectFinDamage(input: InspectionRequestInput): Promise<I
     modelConfigured: true,
     processingTimeMs: Number((performance.now() - startedAt).toFixed(1)),
     errorDetails: remote.data.errorDetails || null,
+    engineRuntime: remote.engineRuntime ?? null,
   };
 }
 
@@ -397,9 +484,10 @@ export async function inspectTubePosition(input: InspectionRequestInput): Promis
     modelVersion: model.version,
     modelConfigured: true,
     processingTimeMs: Number((performance.now() - startedAt).toFixed(1)),
-    errorDetails: evalRes.calibrationValid ? null : calCheck.reason,
+    errorDetails: evalRes.calibrationValid ? remote.data.errorDetails || null : calCheck.reason,
     tubeDeviations: evalRes.deviations,
     calibrationValid: evalRes.calibrationValid,
+    engineRuntime: remote.engineRuntime ?? null,
   };
 }
 
@@ -463,11 +551,18 @@ export async function inspectReturnBend(input: InspectionRequestInput): Promise<
     };
   }
 
+  const runtimeLabel =
+    remote.engineRuntime === 'builtin-opencv-wasm'
+      ? 'OpenCV WASM (Built-in)'
+      : remote.engineRuntime === 'python-opencv-fastapi'
+      ? 'Python OpenCV FastAPI'
+      : 'AI Service';
+
   return {
     moduleSlug: 'return-bend',
     status: remote.data.status,
     errorCode: null,
-    message: 'ประมวลผล Return Bend จาก AI Service สำเร็จ',
+    message: `ประมวลผล Return Bend ด้วย ${runtimeLabel} สำเร็จ`,
     defectClassification: remote.data.defectClassification || [],
     detections: remote.data.detections || [],
     confidence: remote.data.confidence ?? null,
@@ -475,6 +570,7 @@ export async function inspectReturnBend(input: InspectionRequestInput): Promise<
     modelConfigured: true,
     processingTimeMs: Number((performance.now() - startedAt).toFixed(1)),
     errorDetails: remote.data.errorDetails || null,
+    engineRuntime: remote.engineRuntime ?? null,
   };
 }
 
@@ -527,11 +623,18 @@ export async function inspectTubeEndDent(input: InspectionRequestInput): Promise
     };
   }
 
+  const runtimeLabel =
+    remote.engineRuntime === 'builtin-opencv-wasm'
+      ? 'OpenCV WASM (Built-in)'
+      : remote.engineRuntime === 'python-opencv-fastapi'
+      ? 'Python OpenCV FastAPI'
+      : 'AI Service';
+
   return {
     moduleSlug: 'tube-end-dent',
     status: remote.data.status,
     errorCode: null,
-    message: 'ประมวลผล Tube End Dent จาก AI Service สำเร็จ',
+    message: `ประมวลผล Tube End Dent ด้วย ${runtimeLabel} สำเร็จ`,
     defectClassification: remote.data.defectClassification || [],
     detections: remote.data.detections || [],
     confidence: remote.data.confidence ?? null,
@@ -540,6 +643,7 @@ export async function inspectTubeEndDent(input: InspectionRequestInput): Promise
     processingTimeMs: Number((performance.now() - startedAt).toFixed(1)),
     errorDetails: remote.data.errorDetails || null,
     imageQuality: input.clientQuality,
+    engineRuntime: remote.engineRuntime ?? null,
   };
 }
 
@@ -630,7 +734,7 @@ export async function inspectPalletCount(input: InspectionRequestInput): Promise
     modelVersion: model.version,
     modelConfigured: true,
     processingTimeMs: Number((performance.now() - startedAt).toFixed(1)),
-    errorDetails: null,
+    errorDetails: remote.data.errorDetails || null,
     palletSummary: {
       targetQuantity: evalRes.targetQuantity,
       actualQuantity: evalRes.actualQuantity,
@@ -640,5 +744,6 @@ export async function inspectPalletCount(input: InspectionRequestInput): Promise
       duplicateIds: evalRes.duplicateIds,
       overlapDetected: evalRes.overlapDetected,
     },
+    engineRuntime: remote.engineRuntime ?? null,
   };
 }

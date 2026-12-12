@@ -173,6 +173,18 @@ export interface InspectionResultPayload {
   };
   calibrationValid?: boolean;
   isOperatorReviewed?: boolean;
+  engineRuntime?: 'python-opencv-fastapi' | 'builtin-opencv-wasm' | 'external-ai-service' | null;
+}
+
+export interface VisionRuntimeStatus {
+  pythonFastApiConnected: boolean;
+  pythonUrl: string;
+  pythonOpenCvVersion: string | null;
+  pythonAutoSpawnAttempted: boolean;
+  pythonAutoSpawnNote: string;
+  wasmReady: boolean;
+  wasmOpenCvVersion: string;
+  activeMode: 'python-opencv-fastapi' | 'builtin-opencv-wasm';
 }
 
 export interface CameraConfiguration {
